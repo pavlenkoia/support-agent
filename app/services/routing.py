@@ -1,6 +1,8 @@
 from __future__ import annotations
 
+from datetime import UTC, datetime
 from typing import Any
+from zoneinfo import ZoneInfo
 
 from sqlalchemy import select
 
@@ -22,7 +24,7 @@ from app.services.persistence import (
 )
 from app.services.policy import PolicyService
 from app.services.simple_answer_engine import SimpleAnswerEngine
-from app.services.tool_runtime import ToolRuntimeService
+from app.services.tool_runtime import WEEKDAY_RU, ToolRuntimeService
 
 
 class RoutingService:
@@ -125,11 +127,25 @@ class RoutingService:
                 "conversation_id": case["conversation_id"],
             },
         }
-        tool_result = self.tool_runtime.collect(text=payload.text, kb_hits=[], conversation_context=context)
+        runtime_context = None
+        if self.answer_engine_mode == "jev_selected_fact":
+            received_at = payload.received_at or datetime.now(UTC)
+            if received_at.tzinfo is None:
+                received_at = received_at.replace(tzinfo=UTC)
+            local_date = received_at.astimezone(ZoneInfo(settings.viewer_timezone)).date()
+            runtime_context = {
+                "message_local_date": local_date.isoformat(),
+                "timezone": settings.viewer_timezone,
+                "weekday": WEEKDAY_RU[local_date.weekday()],
+            }
+            tool_result = {"tool_results": []}
+        else:
+            tool_result = self.tool_runtime.collect(text=payload.text, kb_hits=[], conversation_context=context)
         engine_result = self.simple_answer_engine.answer(
             question=payload.text,
             history=context["recent_messages"],
             tool_observations=tool_result["tool_results"],
+            internal_context={"runtime_context": runtime_context} if runtime_context else None,
         )
         kind = str(engine_result["kind"])
         route_name = "answer" if kind in {"grounded_answer", "final_response", "social_reply"} else kind
@@ -160,6 +176,8 @@ class RoutingService:
             support_case.status = case["case_status"]
             support_case.route_mode = route_name
         response_strategy = {"answer_engine": self.answer_engine_mode, **engine_result["telemetry"]}
+        if runtime_context is not None:
+            response_strategy["runtime_context"] = runtime_context
         audit = build_audit_event(case, route, retrieval, outcome,
                                   {"turn_type": "jev_classified" if self.answer_engine_mode == "jev_selected_fact" else "simple_full_corpus"}, response_strategy)
         if self.answer_engine_mode == "jev_selected_fact" and isinstance(response_strategy.get("selected_facts"), list):

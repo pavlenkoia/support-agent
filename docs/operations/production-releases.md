@@ -69,6 +69,12 @@ Release `92eb871` splits the existing Jev turn-type choice into `social_reply` a
 
 The released image passed 256 tests. The normal release receipt `20261021T120541Z-92eb8713dde8.json` confirms all five services, matching source manifests, health and both polling markers; PostgreSQL was not recreated. A six-turn production internal no-send session `probe_sess_6c30411b52b7` (case 1572) confirmed greeting, factual reply, silence for thanks and acknowledgement, emotional reply and a factual question after thanks. The closed session is test-marked, with six user messages, four assistant messages and zero outbound transport sends. Literal results and trace are retained under the external runtime root at `checks/social-no-reply-production/`. KB, mounted prompts and model/reasoning settings are unchanged. Roll back code/images with the previous successful `7745f37` receipt; no database or prompt restore is needed for this code-only change.
 
+## Jev message-date context
+
+The factual Jev writer receives `runtime_context` with `message_local_date` (ISO date including year), `timezone`, and Russian `weekday`. Routing computes these fields from the inbound `received_at` in the configured local timezone (`Asia/Yekaterinburg` in production). Missing timestamps use server time; naive timestamps are interpreted as UTC. Customer text and metadata cannot override this clock. The same context is retained in response-strategy telemetry.
+
+The Jev path does not call the old automatic customer-text calendar extractor. No tool, agent loop, extra writer call, prompt change, KB change, or reasoning-mode change is introduced. This supplies a time reference, not a guarantee of business availability or arbitrary future-date reasoning. The former full-corpus path is unchanged.
+
 ## Rollback
 
 Use a previous receipt only when its `status` is `success`:

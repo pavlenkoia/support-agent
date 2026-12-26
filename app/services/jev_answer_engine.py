@@ -127,7 +127,8 @@ class JevAnswerEngine:
 
     def answer(self, *, question: str, history: list[dict[str, Any]], tool_observations: list[dict[str, Any]] | None = None,
                internal_context: dict[str, Any] | None = None) -> dict[str, Any]:
-        _ = (internal_context, tool_observations)
+        _ = tool_observations
+        runtime_context = (internal_context or {}).get("runtime_context")
         projected_history = SimpleAnswerEngine._project_history(history)
         stage = "profile"
         decision: dict[str, Any] = {}
@@ -192,6 +193,7 @@ class JevAnswerEngine:
             raw = self.writer.generate(system_prompt=self._prompt("JEV_ANSWER_PROMPT.md"),
                 user_prompt=json.dumps({"question": question, "history": projected_history,
                     "selected_facts": selected,
+                    **({"runtime_context": runtime_context} if runtime_context else {}),
                 }, ensure_ascii=False), temperature=0.0, response_format=None)
             text = raw.strip()
             if (not text or len(text) > 1200 or "\n" in text
