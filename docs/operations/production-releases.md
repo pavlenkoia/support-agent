@@ -75,6 +75,10 @@ The factual Jev writer receives `runtime_context` with `message_local_date` (ISO
 
 The Jev path does not call the old automatic customer-text calendar extractor. No tool, agent loop, extra writer call, prompt change, KB change, or reasoning-mode change is introduced. This supplies a time reference, not a guarantee of business availability or arbitrary future-date reasoning. The former full-corpus path is unchanged.
 
+Release `fdc6b61` passed the normal five-service deployment gate: receipt `20261226T074238Z-fdc6b6190369.json`, matching runtime manifests, health and both polling markers; PostgreSQL was not recreated. The effective writer remains `codex/gpt-6-luna`, reasoning `low`, with a 4096-token output budget. A closed production internal no-send session `probe_sess_a6a8e7e5d5dc` (test case 1652) replayed four ordered turns from incident 1650: the office was correctly reported closed on Saturday, and same-day certificate receipt was not promised. All four persisted runtime contexts matched the message-local date and weekday; the test flag and zero outbound-send records were verified. Literal private evidence is under `checks/case1650-message-clock/` in the external runtime root.
+
+Five new regression cases cover local-day/year boundaries, naive and missing timestamps, and ignoring date-like customer text or metadata. Focused verification: 39 passed. The full source test suite returned 260 passed and one existing year-sensitive failure in `tests/test_tool_runtime_dates.py::test_collect_recognizes_explicit_day_of_month`; both that test and its legacy extractor were unchanged. This is not an all-green suite or proof of all temporal answers. For a code rollback, use the previous successful `92eb871` receipt; no env, prompt, KB or database restore is required.
+
 ## Rollback
 
 Use a previous receipt only when its `status` is `success`:
